@@ -1,0 +1,43 @@
+name: AI Code Reviewer(use Google Official)
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: write # PRにコメントを書き込む権限
+
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 差分（diff）を正しく計算するために履歴をすべて取得
+      
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: pip install requests
+      - name: Run AI Reviewer
+        env:
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXPERT_ROLE: "優秀なシニアバックエンドエンジニア（FastAPIの専門家）"
+          REVIEW_CRITERIA: |
+            1. FastAPIのベストプラクティス（async/awaitの適切な使用、Pydanticの型定義など）に沿っているか
+            1. メソッド名や変数名が直感的で、命名規則（Pythonの型、snake_caseなど）に則っているか
+            1. バグやセキュリティ上の脆弱性、不要なコードが含まれていないか
+        run: python .github/scripts/ai_reviewer.py
